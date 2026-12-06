@@ -1,0 +1,115 @@
+# Walking and Hiking Log
+# Saves walks and hikes to a CSV file and shows activity statistics.
+# Uses try, except, and finally for error handling.
+# Variable names match the pseudocode.
+
+import csv
+from datetime import date
+
+# ---------- DECLARE VARIABLES ----------
+FILE_NAME = "outings_log.csv"     # CSV rows: date, activity, distance (miles), time (minutes)
+file = None                       # the open file (None means no file is open)
+writer = None                     # CSV writer used to add rows
+today = str(date.today())         # today's date as text
+activity = ""                     # "walk" or "hike"
+distance = 0.0                    # distance of one outing, in miles
+minutes = 0                       # time of one outing, in minutes
+add_more = "Y"                    # Y to keep adding outings
+
+total_outings = 0
+total_distance = 0.0
+total_minutes = 0
+walks = 0
+hikes = 0
+longest_distance = 0.0
+longest_activity = ""
+longest_date = ""
+bad_rows = 0                      # damaged rows that were skipped
+average_distance = 0.0
+average_pace = 0.0                # minutes per mile
+hours = 0
+mins = 0
+
+# ---------- PART 1: ADD OUTINGS ----------
+try:
+    while add_more == "Y":
+        activity = input("\nActivity type (walk/hike): ").strip().lower()
+        distance = float(input("Distance in miles: "))     # ValueError if not a number
+        minutes = int(input("Time in minutes: "))          # ValueError if not a whole number
+
+        # Reject entries that do not make sense
+        if activity not in ("walk", "hike") or not 0 < distance <= 100 or minutes <= 0:
+            raise ValueError("Invalid entry")
+
+        # Open the file only when there is a valid record to save
+        if file is None:
+            file = open(FILE_NAME, "a", newline="")
+            writer = csv.writer(file)
+
+        writer.writerow([today, activity, distance, minutes])
+        print("Record saved.")
+        add_more = input("Add another outing? (Y/N): ").strip().upper()
+
+except ValueError:
+    print("Invalid entry. Activity must be walk or hike, distance must be "
+          "above 0 and up to 100 miles, and time must be a whole number above 0.")
+
+finally:
+    # Runs whether or not an error happened
+    if file is not None:
+        file.close()
+    print("Finished adding outings.")
+
+# ---------- PART 2: SHOW STATISTICS ----------
+try:
+    with open(FILE_NAME, "r", newline="") as file:    # closes automatically
+        for row in csv.reader(file):
+            # Skip a damaged row (missing column, text instead of a number, bad values)
+            try:
+                activity = row[1]
+                distance = float(row[2])
+                minutes = int(row[3])
+                if activity not in ("walk", "hike") or distance <= 0 or minutes <= 0:
+                    raise ValueError("Invalid row")
+            except (ValueError, IndexError):
+                bad_rows += 1
+                continue
+
+            total_outings += 1
+            total_distance += distance
+            total_minutes += minutes
+
+            if activity == "walk":
+                walks += 1
+            else:
+                hikes += 1
+
+            # Keep track of the longest outing
+            if distance > longest_distance:
+                longest_distance = distance
+                longest_activity = activity
+                longest_date = row[0]
+
+    if total_outings > 0:
+        average_distance = total_distance / total_outings
+        average_pace = total_minutes / total_distance      # minutes per mile
+        hours, mins = divmod(total_minutes, 60)
+
+        print("\nWALKING AND HIKING REPORT")
+        print("-" * 40)
+        print(f"Total outings:      {total_outings}")
+        print(f"Total distance:     {total_distance:.1f} miles")
+        print(f"Total time:         {hours} h {mins} min")
+        print(f"Average distance:   {average_distance:.1f} miles")
+        print(f"Longest outing:     {longest_distance:.1f} miles "
+              f"({longest_activity}, {longest_date})")
+        print(f"Average pace:       {average_pace:.1f} min/mile")
+        print(f"Walks / Hikes:      {walks} / {hikes}")
+
+        if bad_rows > 0:
+            print(f"Rows skipped (bad data): {bad_rows}")
+    else:
+        print("No valid outings to show.")
+
+except FileNotFoundError:
+    print("No outings found yet. Add an outing first.")
